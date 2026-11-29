@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>眼鏡橋子ちゃん</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; font-family:"Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif; background:#fdf6ec; color:#4a3728; }
+  header { background:linear-gradient(135deg,#ffb3c1,#ffd166); padding:14px 16px 10px; text-align:center; position:sticky; top:0; z-index:5; box-shadow:0 2px 8px rgba(0,0,0,.08); }
+  header h1 { margin:0; font-size:22px; letter-spacing:.05em; }
+  header p { margin:2px 0 0; font-size:12px; opacity:.85; }
+  main { padding:16px 16px 90px; max-width:520px; margin:0 auto; }
+  .tab { display:none; }
+  .tab.active { display:block; }
+  /* ホーム */
+  .bubble { background:#fff; border:3px solid #ffb3c1; border-radius:18px; padding:14px 16px; font-size:18px; min-height:64px; position:relative; margin-bottom:6px; line-height:1.5; }
+  .bubble:after { content:""; position:absolute; left:50%; bottom:-14px; transform:translateX(-50%); border:8px solid transparent; border-top:12px solid #ffb3c1; }
+  .charwrap { text-align:center; margin-top:18px; }
+  #charImg { width:min(78vw,340px); cursor:pointer; transition:transform .15s; }
+  #charImg.hop { animation:hop .45s ease; }
+  @keyframes hop { 0%{transform:translateY(0)} 35%{transform:translateY(-26px) rotate(-2deg)} 70%{transform:translateY(0)} 85%{transform:translateY(-8px)} 100%{transform:translateY(0)} }
+  .bigbtn { display:block; width:100%; margin:18px 0 8px; padding:16px; font-size:19px; font-weight:bold; color:#fff; background:#ef476f; border:none; border-radius:999px; box-shadow:0 4px 0 #c9184a; cursor:pointer; }
+  .bigbtn:active { transform:translateY(3px); box-shadow:0 1px 0 #c9184a; }
+  .tapnote { text-align:center; font-size:13px; opacity:.7; }
+  #stampPop { text-align:center; margin-top:10px; }
+  #stampPop img { width:150px; }
+  /* スタンプ */
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .grid img { width:100%; background:#fff; border-radius:14px; padding:6px; box-shadow:0 1px 4px rgba(0,0,0,.08); cursor:pointer; }
+  /* クイズ・おみくじ */
+  .card { background:#fff; border-radius:18px; padding:18px; box-shadow:0 2px 8px rgba(0,0,0,.07); margin-bottom:14px; }
+  .card h2 { margin:0 0 10px; font-size:18px; }
+  .choice { display:block; width:100%; text-align:left; margin:8px 0; padding:13px 14px; font-size:16px; background:#fdf6ec; border:2px solid #ffd166; border-radius:12px; cursor:pointer; }
+  .choice.correct { background:#d3f9d8; border-color:#51cf66; }
+  .choice.wrong { background:#ffe3e3; border-color:#ff8787; }
+  #quizResult, #omikujiResult { font-size:17px; text-align:center; line-height:1.6; }
+  #omikujiResult img { width:150px; display:block; margin:10px auto 0; }
+  .fortune { font-size:34px; font-weight:bold; color:#ef476f; }
+  /* プロフィール */
+  .profile img.main { width:180px; display:block; margin:0 auto 10px; }
+  .profile dl { margin:0; }
+  .profile dt { font-weight:bold; margin-top:10px; color:#c9184a; }
+  .profile dd { margin:2px 0 0 0; line-height:1.6; }
+  a.linkbtn { display:block; text-align:center; margin:10px 0; padding:14px; background:#118ab2; color:#fff; text-decoration:none; border-radius:12px; font-weight:bold; }
+  a.linkbtn.sub { background:#06d6a0; }
+  /* 下部ナビ */
+  nav { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:2px solid #ffe3ec; display:flex; z-index:10; padding-bottom:env(safe-area-inset-bottom); }
+  nav button { flex:1; background:none; border:none; padding:10px 0 8px; font-size:12px; color:#8a6d5a; cursor:pointer; }
+  nav button .ico { display:block; font-size:21px; }
+  nav button.on { color:#ef476f; font-weight:bold; }
+  /* 拡大表示 */
+  #overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.65); z-index:20; align-items:center; justify-content:center; }
+  #overlay img { max-width:82vw; background:#fff; border-radius:18px; padding:10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>眼鏡橋子ちゃん</h1>
+  <p>長崎のご当地キャラクター公式アプリ</p>
+</header>
+<main>
+  <!-- ホーム -->
+  <section id="tab-home" class="tab active">
+    <div class="bubble" id="bubble">やっほー！眼鏡橋子ちゃんだよ。タップしてね！</div>
+    <div class="charwrap"><img id="charImg" src="img/char.png" alt="眼鏡橋子ちゃん"></div>
+    <button class="bigbtn" id="talkBtn">はなしかける</button>
+    <p class="tapnote">キャラをタップしてもおしゃべりするよ</p>
+    <div id="stampPop"></div>
+  </section>
+
+  <!-- スタンプ -->
+  <section id="tab-stamps" class="tab">
+    <div class="grid" id="stampGrid"></div>
+    <p class="tapnote" style="margin-top:12px">タップで大きく見られるよ。LINEスタンプは審査中！</p>
+  </section>
+
+  <!-- クイズ -->
+  <section id="tab-quiz" class="tab">
+    <div class="card">
+      <h2 id="quizQ">長崎クイズ</h2>
+      <div id="quizChoices"></div>
+      <p id="quizResult"></p>
+      <button class="bigbtn" id="quizNext" style="display:none">次の問題</button>
+    </div>
+  </section>
+
+  <!-- おみくじ -->
+  <section id="tab-omikuji" class="tab">
+    <div class="card">
+      <h2>今日の運勢</h2>
+      <p id="omikujiResult">眼鏡橋のハートストーンが、今日のあなたを占うよ</p>
+      <button class="bigbtn" id="omikujiBtn">おみくじを引く</button>
+    </div>
+  </section>
+
+  <!-- プロフィール -->
+  <section id="tab-profile" class="tab">
+    <div class="card profile">
+      <img class="main" src="img/char.png" alt="眼鏡橋子ちゃん">
+      <dl>
+        <dt>なまえ</dt><dd>眼鏡橋子ちゃん</dd>
+        <dt>すんでいるところ</dt><dd>長崎・眼鏡橋のちかく</dd>
+        <dt>チャームポイント</dt><dd>頭の眼鏡橋（石橋）の飾りと、顔の真ん中のお花。お腹のマークは眼鏡橋のハートストーン。</dd>
+        <dt>すきなもの</dt><dd>ちゃんぽん、皿うどん、カステラ、ランタンフェスティバル</dd>
+        <dt>ひとこと</dt><dd>長崎のよかところを、みんなに届けたいとよ。よかよか！</dd>
+      </dl>
+      <a class="linkbtn" href="https://x.com/meganebasiko" target="_blank" rel="noopener">X（@meganebasiko）を見る</a>
+      <a class="linkbtn sub" href="https://suzuri.jp/search?q=%E7%9C%BC%E9%8F%A1%E6%A9%8B%E5%AD%90%E3%81%A1%E3%82%83%E3%82%93" target="_blank" rel="noopener">SUZURIでグッズを見る</a>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-tab="tab-home" class="on"><span class="ico">🏠</span>ホーム</button>
+  <button data-tab="tab-stamps"><span class="ico">💬</span>スタンプ</button>
+  <button data-tab="tab-quiz"><span class="ico">❓</span>クイズ</button>
+  <button data-tab="tab-omikuji"><span class="ico">🎋</span>おみくじ</button>
+  <button data-tab="tab-profile"><span class="ico">🌸</span>プロフィール</button>
+</nav>
+
+<div id="overlay"><img id="overlayImg" src="" alt="スタンプ拡大"></div>
+
+<script>
+const stamps = [
+  ["01_ohayou.png","おはよう！今日もよか1日になりますように"],
+  ["02_konnichiwa.png","こんにちは！長崎は今日もよか天気"],
+  ["03_arigatou.png","ありがとう！ほんとに嬉しか〜"],
+  ["04_otsukaresama.png","おつかれさま。ちゃんぽん食べて元気だして"],
+  ["05_yokayoka.png","よかよか！それでよかとよ"],
+  ["06_batten.png","ばってん、無理せんでよかよ"],
+  ["07_sugoka.png","すごか！びっくりした〜"],
+  ["08_yokane.png","よかね！さすがやね"],
+  ["09_nagasakidaisuki.png","長崎大好き！この気持ち、伝わる？"],
+  ["10_meganebashi.png","眼鏡橋なう。水面に映ると眼鏡の形になるとよ"],
+  ["11_champon.png","ちゃんぽん食べたい！野菜たっぷりがよか"],
+  ["12_saraudon.png","皿うどんは太麺派？細麺派？私はその日の気分！"],
+  ["13_castella.png","カステラ大好き。ざらめのところが最高とよ"],
+  ["14_lantern.png","ランタンきれい…長崎の夜は幻想的とよ"],
+  ["15_saka.png","坂のまち長崎。登った先の景色がご褒美やね"],
+  ["16_amenonagasaki.png","雨の長崎も、しっとりしてよかよ"],
+  ["17_ganbaru.png","がんばる！応援しとるよ"],
+  ["18_ouen.png","応援してる！フレーフレー！"],
+  ["19_oyasumi.png","おやすみ。よか夢みてね"],
+  ["20_matane.png","またね！眼鏡橋で待っとるよ"],
+  ["21_ryoukai.png","りょうかい！まかせて"],
+  ["22_gomenne.png","ごめんね…反省しとります"],
+  ["23_ureshii.png","うれしい！心がぽかぽかするとよ"],
+  ["24_okaeri.png","おかえり！長崎に帰ってきたね"]
+];
+const bubble = document.getElementById('bubble');
+const charImg = document.getElementById('charImg');
+const stampPop = document.getElementById('stampPop');
+function talk(){
+  const s = stamps[Math.floor(Math.random()*stamps.length)];
+  bubble.textContent = s[1];
+  stampPop.innerHTML = '<img src="img/stamps/'+s[0]+'" alt="">';
+  charImg.classList.remove('hop'); void charImg.offsetWidth; charImg.classList.add('hop');
+}
+document.getElementById('talkBtn').addEventListener('click', talk);
+charImg.addEventListener('click', talk);
+
+/* スタンプ図鑑 */
+const grid = document.getElementById('stampGrid');
+stamps.forEach(s=>{
+  const img = document.createElement('img');
+  img.src = 'img/stamps/'+s[0]; img.alt = s[1]; img.loading='lazy';
+  img.addEventListener('click', ()=>{
+    document.getElementById('overlayImg').src = img.src;
+    document.getElementById('overlay').style.display='flex';
+  });
+  grid.appendChild(img);
+});
+document.getElementById('overlay').addEventListener('click', e=>{
+  e.currentTarget.style.display='none';
+});
+
+/* クイズ */
+const quiz = [
+  {q:"眼鏡橋がかかっている川は？", c:["中島川","浦上川","大村川"], a:0, note:"中島川にかかる石橋で、水面に映ると眼鏡の形になるよ"},
+  {q:"長崎の郷土料理「卓袱」は何と読む？", c:["たっこ","しっぽく","たくふく"], a:1, note:"「しっぽく料理」が正解。和華蘭の味が楽しめるよ"},
+  {q:"カステラを長崎に伝えた国は？", c:["オランダ","中国","ポルトガル"], a:2, note:"ポルトガルから伝わったとよ"},
+  {q:"眼鏡橋子ちゃんのお腹のマークは？", c:["ハートストーン","音符","お花"], a:0, note:"眼鏡橋のハートストーン！見つけると幸せになれる言い伝えがあるよ"},
+  {q:"長崎くんちの奉納踊で有名なのは？", c:["龍踊り","阿波踊り","エイサー"], a:0, note:"龍踊り（じゃおどり）が有名とよ"}
+];
+let qi = 0, score = 0, answered = false;
+const quizQ = document.getElementById('quizQ'), quizChoices = document.getElementById('quizChoices'),
+      quizResult = document.getElementById('quizResult'), quizNext = document.getElementById('quizNext');
+function showQuiz(){
+  answered = false;
+  const item = quiz[qi];
+  quizQ.textContent = "Q"+(qi+1)+". "+item.q;
+  quizResult.textContent = "";
+  quizNext.style.display = "none";
+  quizChoices.innerHTML = "";
+  item.c.forEach((c,i)=>{
+    const b = document.createElement('button');
+    b.className='choice'; b.textContent=c;
+    b.addEventListener('click', ()=>{
+      if(answered) return; answered = true;
+      if(i===item.a){ b.classList.add('correct'); score++; quizResult.textContent="正解！ "+item.note; }
+      else { b.classList.add('wrong'); quizChoices.children[item.a].classList.add('correct'); quizResult.textContent="残念… "+item.note; }
+      quizNext.style.display="block";
+      quizNext.textContent = (qi===quiz.length-1) ? "結果を見る" : "次の問題";
+    });
+    quizChoices.appendChild(b);
+  });
+}
+quizNext.addEventListener('click', ()=>{
+  qi++;
+  if(qi>=quiz.length){
+    quizQ.textContent="結果発表";
+    quizChoices.innerHTML="";
+    quizResult.innerHTML = quiz.length+"問中 "+score+"問正解！<br>"+(score===quiz.length?"全問正解！長崎博士やね！":score>=3?"すごか！長崎通やね":"眼鏡橋で待っとるよ、また挑戦してね");
+    quizNext.textContent="もう一度"; qi=-1; score=0; quizNext.style.display="block";
+  } else showQuiz();
+});
+showQuiz();
+
+/* おみくじ */
+const fortunes = [
+  ["大吉","ハートストーンに出会える予感。長崎の坂を登った先に、よか景色が待っとるよ"],
+  ["中吉","ちゃんぽんのように具だくさんな1日。よかことが重なるとよ"],
+  ["小吉","小さな幸せが見つかる日。カステラのざらめみたいな甘いひとときが"],
+  ["吉","よかよか、順調な1日。眼鏡橋を渡るように一歩ずつ進んでよか"],
+  ["末吉","後からよくなる運勢。雨の長崎のあとには、きれいな夕焼けが出るとよ"]
+];
+document.getElementById('omikujiBtn').addEventListener('click', ()=>{
+  const f = fortunes[Math.floor(Math.random()*fortunes.length)];
+  const s = stamps[Math.floor(Math.random()*stamps.length)];
+  document.getElementById('omikujiResult').innerHTML =
+    '<span class="fortune">'+f[0]+'</span><br>'+f[1]+'<img src="img/stamps/'+s[0]+'" alt="">';
+});
+
+/* タブ切替 */
+document.querySelectorAll('nav button').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.getElementById(b.dataset.tab).classList.add('active');
+    window.scrollTo(0,0);
+  });
+});
+</script>
+</body>
+</html>

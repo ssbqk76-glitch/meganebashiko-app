@@ -1,0 +1,105 @@
+workflows:
+  ios-workflow:
+    name: iOS Build & Publish
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: JazzPianoUpload
+    environment:
+      groups:
+        - certificate_credentials
+      vars:
+        XCODE_PROJECT: "ios/App/App.xcodeproj"
+        XCODE_SCHEME: "App"
+        BUNDLE_ID: "jp.meganebashiko.app"
+      node: 20
+      xcode: latest
+    scripts:
+      - name: Restore icon and splash assets
+        script: |
+          export CI_PRIMARY_REPOSITORY_PATH="$CM_BUILD_DIR"
+          sh ci_scripts/ci_post_clone.sh
+      - name: Initialize keychain
+        script: |
+          keychain initialize
+      - name: Fetch signing files
+        script: |
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --create
+      - name: Add certificates to keychain
+        script: |
+          keychain add-certificates
+      - name: Use provisioning profiles
+        script: |
+          xcode-project use-profiles
+      - name: Diagnose keychain
+        script: |
+          echo "== keychain search list =="
+          security list-keychains || true
+          echo "== CLI keychains =="
+          ls -la "$HOME/Library/codemagic-cli-tools/keychains/" || true
+          for kc in "$HOME/Library/codemagic-cli-tools/keychains/"*.keychain-db "$HOME/Library/Keychains/"*.keychain-db; do
+            [ -f "$kc" ] || continue
+            echo "== identities in $kc =="
+            security find-identity -v -p codesigning "$kc" || true
+          done
+          echo "== identities in search list =="
+          security find-identity -v -p codesigning || true
+      - name: Archive
+        script: |
+          xcodebuild -project "$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Release \
+            -archivePath "$CM_BUILD_DIR/build/App.xcarchive" \
+            archive \
+            DEVELOPMENT_TEAM=5LPHQSV648
+      - name: Export IPA
+        script: |
+          KC=$(ls "$HOME/Library/codemagic-cli-tools/keychains/"*.keychain-db 2>/dev/null | head -1)
+          if [ -n "$KC" ]; then
+            echo "Adding CLI keychain to search list: $KC"
+            security list-keychains -d user -s "$KC" "$HOME/Library/Keychains/login.keychain-db"
+            security default-keychain -s "$KC" || true
+          fi
+          echo "Code signing identities:"
+          security find-identity -v -p codesigning || true
+          PROFILE_FILE=$(find "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" -name "*.mobileprovision" 2>/dev/null | head -1)
+          echo "Profile file: $PROFILE_FILE"
+          PROFILE_NAME=$(security cms -D -i "$PROFILE_FILE" | plutil -extract Name raw -)
+          echo "Using profile: $PROFILE_NAME"
+          cat > /tmp/ExportOptions.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>teamID</key>
+            <string>5LPHQSV648</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>signingCertificate</key>
+            <string>Apple Distribution</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>jp.meganebashiko.app</key>
+              <string>$PROFILE_NAME</string>
+            </dict>
+            <key>manageAppVersionAndBuildNumber</key>
+            <false/>
+            <key>stripSwiftSymbols</key>
+            <true/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$CM_BUILD_DIR/build/App.xcarchive" \
+            -exportPath "$CM_BUILD_DIR/build/export" \
+            -exportOptionsPlist /tmp/ExportOptions.plist
+    artifacts:
+      - build/export/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
